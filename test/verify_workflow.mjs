@@ -87,11 +87,11 @@ test('Public files, no embedded credentials, private paths, pinned data or conta
   }
   for (const n of nodes.values()) assert.ok(!n.credentials && !n.webhookId);
   for (const key of ['staticData','pinData','meta','id','versionId']) assert.ok(!Object.hasOwn(flow,key));
-  assert.equal(node('POST report').parameters.url,'={{ $vars.WATCH_WEBHOOK_URL }}');
+  assert.equal(node('POST report').parameters.url,'={{ $vars.WATCH_DE_WEBHOOK_URL }}');
   assert.equal(node('POST report').parameters.genericAuthType, 'httpHeaderAuth');
-  assert.equal(node('Send by email').parameters.toEmail, '={{ $vars.WATCH_TO }}');
-  assert.equal(node('Send by email').parameters.fromEmail, '={{ $vars.WATCH_FROM }}');
-  assert.equal(node('Send to Slack').parameters.channelId.value,'={{ $vars.WATCH_SLACK_CHANNEL }}');
+  assert.equal(node('Send by email').parameters.toEmail, '={{ $vars.WATCH_DE_TO }}');
+  assert.equal(node('Send by email').parameters.fromEmail, '={{ $vars.WATCH_DE_FROM }}');
+  assert.equal(node('Send to Slack').parameters.channelId.value,'={{ $vars.WATCH_DE_SLACK_CHANNEL }}');
 });
 test('Single paid entry per source, bounded GET loops, full fields and no POST retries', () => {
   const api = flow.nodes.filter(n => kind(n) === 'httpRequest' && !n.disabled);
@@ -317,7 +317,7 @@ test('Thirteen category keys and a CNC switch reset the scope',()=>{
   }
 });
 test('Unsupported category or pricedOnly off blocks paid runs',()=>{
-  for(const edit of [s=>s.replace('metal_lathes','unknown'),s=>s.replace('"pricedOnly": true','"pricedOnly": false')]){
+  for(const edit of [s=>s.replace('metal_lathes','unknown'),s=>s.replace('"pricedOnly": true','"pricedOnly": false'),s=>s.replace('"includeDetails": true','"includeDetails": "true"')]){
     const trace=[];
     assert.throws(()=>run({trace,edit}),/category/);
     assert.ok(!trace.includes('Start DE'));
