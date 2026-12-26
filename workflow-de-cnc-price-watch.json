@@ -1,0 +1,720 @@
+{
+  "name": "Track RESALE.de lathe or CNC prices with Apify",
+  "nodes": [
+    {
+      "name": "Guide",
+      "id": "f98f8634-ef42-5b3f-8678-670f24ceeefa",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -610,
+        -100
+      ],
+      "parameters": {
+        "width": 560,
+        "height": 860,
+        "color": 1,
+        "content": "## RESALE.de weekly watch\n\n### How it works\n\nSample one RESALE.de category per run. Start with metal lathes or choose metal_cnc_boring for drilling and machining centers including CNC. Only explicit EUR net offers enter the sample. The report checks condition and VAT before counting a drop.\n\n### Setup\n\n1. Create a Header Auth credential. Set **Authorization** to **Bearer <APIFY_TOKEN>** in Credentials. Select it on Start, Poll and Read for DE.\n2. Run **Manual preview** once and inspect **Build brief**. The template is free. Paid Apify runs include manual previews. The default limit is five results per site.\n3. Configure a delivery node if needed. Publish for Mondays at 08:00 Europe/Berlin time. The first successful schedule saves a baseline. Later schedules compare with it. Manual runs skip delivery and snapshot updates.\n\nA lost response can leave a paid run active. Check Apify Runs before starting again."
+      }
+    },
+    {
+      "name": "Step 1",
+      "id": "13af07d9-9c14-520f-86ad-a93da0a20fd4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ],
+      "parameters": {
+        "width": 760,
+        "height": 820,
+        "color": 7,
+        "content": "## 1. Set the scope\nSelect one of 13 categories in **Watch settings**. Keep pricedOnly on. A category change starts a new baseline. The guard checks the selection before any paid request."
+      }
+    },
+    {
+      "name": "Step 2",
+      "id": "633dda85-638f-51d3-b9e0-f369b8c44b64",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        800,
+        -40
+      ],
+      "parameters": {
+        "width": 1300,
+        "height": 820,
+        "color": 7,
+        "content": "## 2. Read each source safely\nExclude requests for quotes and non-EUR amounts. Start once per source. Poll the same run ID up to 40 times. Stop on errors and read the full dataset only after success."
+      }
+    },
+    {
+      "name": "Step 3",
+      "id": "57b62382-d614-5ab8-be9d-1c6d5cb06e48",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        -40
+      ],
+      "parameters": {
+        "width": 1460,
+        "height": 820,
+        "color": 7,
+        "content": "## 3. Review the weekly brief\nInspect the report groups. For scheduled delivery, set up Slack, SMTP or an HTTPS endpoint with separate authentication. Enable only the destinations you want. Successful schedules replace the previous sample."
+      }
+    },
+    {
+      "name": "Manual preview",
+      "id": "b5148c08-469d-5984-8ac9-cc3ddec205b9",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        80,
+        220
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Monday at 08h",
+      "id": "4a21ab20-bf8e-5d40-bbe6-1c61f80a3ef8",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        80,
+        500
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Watch settings",
+      "id": "84a3cdb9-27c9-5301-9a1b-b58d4923a04b",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        340,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Edit the source filters and result limits here. Manual previews use paid data.\nconst de = {\"category\": \"metal_lathes\", \"pricedOnly\": true, \"maxItems\": 5, \"includeDetails\": true};\nfor (const input of [de]) {\n  if (!Number.isInteger(input.maxItems) || input.maxItems < 1 || input.maxItems > 200) throw new Error('Choose 1 to 200 rows per site before starting.');\n}\nconst scheduled = ['production', 'trigger'].includes($execution.mode) && $('Monday at 08h').isExecuted;\nreturn [{ json: { de, scheduled, scope: JSON.stringify([de]) } }];"
+      }
+    },
+    {
+      "name": "Check category",
+      "id": "3f3f08c0-9580-50c9-8bc1-c3a025148b6f",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const choices = [\n  \"woodworking_planers\",\n  \"metal_cnc_boring\",\n  \"metal_lathes\",\n  \"metal_milling\",\n  \"metal_grinding\",\n  \"metal_presses\",\n  \"metal_sheet\",\n  \"woodworking_saws\",\n  \"plastics_injection\",\n  \"packaging_filling\",\n  \"food_bakery\",\n  \"printing_finishing\",\n  \"power_generators\"\n];\nconst batch = $input.all();\nconst cfg = batch[0]?.json.de;\nif (batch.length !== 1 || !choices.includes(cfg?.category) || cfg.pricedOnly !== true) {\n  throw new Error('Choose one supported RESALE.de category and keep pricedOnly enabled. No Actor has started.');\n}\nreturn batch;"
+      }
+    },
+    {
+      "name": "Start DE",
+      "id": "0c7097b0-c2a8-57ba-95ef-1dec07659637",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/evliya~de-resale-scraper/runs?memory=512&timeout=600",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Watch settings').first(0, 0).json.de) }}"
+      },
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "name": "Check DE",
+      "id": "2cef4fdf-b222-58bb-9dd5-b64092eb9442",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1090,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// The only back edge comes from a read-only status request.\nconst responses = $input.all();\nconst { statusCode, body } = responses[0]?.json || {};\nconst start = $('Start DE').first(0, 0).json.body?.data;\nconst run = body?.data;\nconst validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);\nif (responses.length !== 1 || ![200, 201].includes(statusCode) || !validId(start?.id) || run?.id !== start.id) {\n  throw new Error('DE returned a missing or mismatched run ID. Inspect Apify before another start.');\n}\nfunction stop(reason) {\n  throw new Error('DE run ' + run.id + ': ' + reason + '. No restart. Check Apify before another execution.');\n}\nif (['FAILED', 'TIMED-OUT', 'ABORTED', 'TIMING-OUT', 'ABORTING'].includes(run.status)) stop(run.status);\nconst done = run.status === 'SUCCEEDED';\nif (!done && !['READY', 'RUNNING'].includes(run.status)) stop('unrecognized status');\nif (!done && $runIndex >= 40) stop('40 status checks reached');\nif (done && !validId(run.defaultDatasetId)) stop('missing dataset ID');\nreturn [{ json: { runId: run.id, done, datasetId: done ? run.defaultDatasetId : null } }];"
+      }
+    },
+    {
+      "name": "DE succeeded?",
+      "id": "ae1d9c4b-9774-590c-870a-d9d1b20e3007",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1300,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c75c3cd3-574a-554d-911f-1b6058d12bad",
+              "leftValue": "={{ $json.done }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Wait DE 15s",
+      "id": "a4916c75-a627-57d3-b841-c8c75c149129",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        570
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 15,
+        "unit": "seconds"
+      }
+    },
+    {
+      "name": "Poll DE",
+      "id": "79966042-edaa-58a7-9042-7436417e814c",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1090,
+        570
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.runId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "name": "Read DE",
+      "id": "fe67c921-2315-50d4-9744-c106540d9f4a",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1510,
+        320
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.datasetId }}/items?format=json&clean=false&limit=201",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "name": "Validate DE",
+      "id": "80c29258-3ae2-561d-a3b9-78db38b2ac4f",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1720,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Keep the HTTP response intact so a page of listings can never fan out into paid starts.\nconst packets = $input.all();\nconst { statusCode, body, headers } = packets[0]?.json || {};\nconst limit = $('Watch settings').first(0, 0).json.de.maxItems;\nconst total = Object.entries(headers || {}).find(([key]) => key.toLowerCase() === 'x-apify-pagination-total')?.[1];\nif (packets.length !== 1 || statusCode !== 200 || !Array.isArray(body) || !body.length ||\n    body.length > limit || (total != null && String(total) !== String(body.length))) {\n  throw new Error('DE dataset empty, split, truncated or over limit. Previous snapshot retained.');\n}\nconst seen = new Set();\nconst short = (v, n = 80) => typeof v === 'string' ? v.replace(/[\\u0000-\\u001f\\u007f<>@|*_`~]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, n) : '';\nconst flag = x => typeof x === 'boolean' ? x : null;\nconst label = x => typeof x === 'string' && /^[A-Za-z0-9 _/-]{1,64}$/.test(x) ? x.trim() : null;\nconst rows = body.map(r => {\n  const raw = r?.listingId;\n  const id = typeof raw === 'string' || Number.isSafeInteger(raw) ? String(raw).trim() : '';\n  if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || seen.has(id)) throw new Error('DE missing, invalid or duplicate listing ID.');\n  seen.add(id);\n  const url = typeof r.sourceUrl === 'string' ? r.sourceUrl.split(/[?#]/)[0] : '';\n  const cents = Number.isFinite(r.priceEurNet) && r.priceEurNet > 0 ? Math.round(r.priceEurNet * 100) : null;\n  return {\n    key: 'DE:' + id, listingId: id, title: short(r.title) || id,\n    priceOnRequest: flag(r.priceOnRequest), priceCurrency: r.priceCurrency === 'EUR' ? 'EUR' : null,\n    priceEurNet: Number.isSafeInteger(cents) && cents > 0 ? cents / 100 : null,\n    vatExcluded: flag(r.vatExcluded), conditionEn: label(r.conditionEn), brand: short(r.brand, 36),\n    model: short(r.model, 48), year: Number.isInteger(r.year) && r.year > 0 ? r.year : null, location: short(r.location),\n    sourceUrl: /^https:\\/\\/(?:www\\.)?resale\\.de\\/[A-Za-z0-9%./+_(),:=-]+$/i.test(url) && url.length <= 320 ? url : null,\n  };\n});\nreturn [{ json: { rows } }];"
+      }
+    },
+    {
+      "name": "Screen EUR offers",
+      "id": "cc0b51fe-3d70-521b-9edf-35a4d4e19233",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Recheck the feed contract even when pricedOnly is enabled upstream.\nconst excluded = { onRequestOrUnknown: 0, currency: 0, invalidPrice: 0 };\nconst rows = $input.first().json.rows.filter(r => {\n  if (r.priceOnRequest !== false) { excluded.onRequestOrUnknown++; return false; }\n  if (r.priceCurrency !== 'EUR') { excluded.currency++; return false; }\n  if (!Number.isFinite(r.priceEurNet) || r.priceEurNet <= 0) { excluded.invalidPrice++; return false; }\n  return true;\n});\nif (!rows.length) throw new Error('No eligible EUR net offers. Previous baseline retained.');\nreturn [{ json: { rows, excluded } }];"
+      }
+    },
+    {
+      "name": "Compare samples",
+      "id": "ead473e0-842a-5342-8cfb-985ed7f91538",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2210,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// One complete scheduled sample per workflow. A settings change starts a fresh scope.\nconst cfg = $('Watch settings').first(0, 0).json;\nconst { rows, excluded } = $input.first().json;\nconst saved = $getWorkflowStaticData('global').weekly;\nconst prior = saved?.scope === cfg.scope ? saved : null;\nconst before = new Map((prior?.rows || []).map(row => [row.key, row]));\nconst drops = [], review = [], newlySeen = [];\nfor (const row of rows) {\n  const prev = before.get(row.key);\n  if (!prev) { newlySeen.push(row); continue; }\n  before.delete(row.key);\n  const reasons = [];\n  const pair = [prev, row];\n  if (!pair.every(x => x.priceOnRequest === false && x.priceCurrency === 'EUR' &&\n      Number.isFinite(x.priceEurNet) && x.priceEurNet > 0 &&\n      Number.isSafeInteger(Math.round(x.priceEurNet * 100)) && Math.round(x.priceEurNet * 100) > 0))\n    reasons.push('unverified EUR net offer');\n  if (typeof prev.vatExcluded !== 'boolean' || prev.vatExcluded !== row.vatExcluded)\n    reasons.push('VAT changed or unknown');\n  if (!row.conditionEn || ['unknown', 'other', 'unspecified', 'not_listed', 'not_specified', 'n/a', 'na', 'null'].includes(row.conditionEn.toLowerCase()) ||\n      prev.conditionEn !== row.conditionEn) reasons.push('condition changed or unknown');\n  const item = { ...row, previous: prev, previousPriceEurNet: prev.priceEurNet };\n  if (reasons.length) review.push({ ...item, reasons });\n  else {\n    const delta = Math.round(prev.priceEurNet * 100) - Math.round(row.priceEurNet * 100);\n    if (delta > 0) drops.push({ ...item, decreaseEur: delta / 100, decreasePct: Math.round(delta / prev.priceEurNet * 100) / 100 });\n  }\n}\ndrops.sort((a, b) => b.decreasePct - a.decreasePct);\nconst capturedAt = new Date().toISOString();\nconst report = {\n  mode: cfg.scheduled ? 'scheduled' : 'preview', capturedAt, previousAt: prior?.capturedAt || null,\n  baseline: !prior, sampleSize: rows.length, category: cfg.de.category, excluded,\n  drops, review, newlySeen, notSeen: [...before.values()],\n};\nreturn [{ json: { report, snapshot: { capturedAt, scope: cfg.scope, rows } } }];"
+      }
+    },
+    {
+      "name": "Build brief",
+      "id": "fcd272a9-e87f-55ae-bf02-322246e0d7e8",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const { report, snapshot } = $input.first().json;\nconst money = (currency, n, digits = 0) => Number.isFinite(n) ? currency + ' ' + n.toFixed(digits) : 'unknown';\nconst amount = r => money('EUR', r.priceEurNet, 2);\nconst information = r => [r.conditionEn || 'condition unknown', 'VAT excluded: ' + (r.vatExcluded ?? '?'),\n  r.year || 'year unknown', r.location].filter(Boolean).join(' | ');\nconst subject = 'RESALE.de | ' + report.category + ' | ' + report.capturedAt.slice(0, 10) + ' | ' + report.drops.length + ' net price cuts';\nconst notice = 'Excluded rows: ' + Object.values(report.excluded).reduce((a,b) => a + b, 0) + '. See report.excluded for reasons.';\nconst groups = [\n  ['Net price drops', report.drops, r => amount(r.previous) + ' → ' + amount(r) + ' (-' + r.decreasePct + '%)'],\n  ['Manual review', report.review, r => amount(r.previous) + ' → ' + amount(r) + ' | ' + r.reasons.join(', ')],\n  ['New to sample', report.newlySeen, amount],\n  ['Not seen in sample', report.notSeen, r => 'last seen at ' + amount(r)],\n];\nconst lines = [subject, report.mode + ' · ' + report.sampleSize + ' rows · ' +\n  (report.baseline ? 'baseline only' : 'previous sample ' + report.previousAt), notice, 'Absence from this sample does not prove a listing closed.'];\nfor (const [label, items, render] of groups) {\n  lines.push('', label + ' (' + items.length + ')');\n  let printed = 0, remaining = 770;\n  for (const r of items) {\n    const detail = r.key + ' ' + r.title + ' | ' + render(r) + '\\n' + information(r) + (r.sourceUrl ? '\\n' + r.sourceUrl : '');\n    if (detail.length > remaining) break;\n    lines.push(detail);\n    remaining -= detail.length + 1;\n    printed++;\n  }\n  if (printed < items.length) lines.push('+' + (items.length - printed) + ' more in report');\n}\nreturn [{ json: { subject, text: lines.join('\\n'), report, snapshot } }];"
+      }
+    },
+    {
+      "name": "Save on schedule",
+      "id": "75a69d35-d04a-597f-9ab2-693554a8591f",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2630,
+        320
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const { report, snapshot, subject, text } = $input.first().json;\nconst scheduled = $('Watch settings').first(0, 0).json.scheduled === true;\nif (scheduled && report.mode === 'scheduled') {\n  // Only successful production executions persist the replacement.\n  $getWorkflowStaticData('global').weekly = snapshot;\n}\nreturn [{ json: { scheduled, subject, text, report } }];"
+      }
+    },
+    {
+      "name": "Scheduled delivery?",
+      "id": "d81da04f-3745-5e2e-aa4d-e5cba34de68f",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2840,
+        320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d346e8c9-e948-5068-b070-40a6521e67c0",
+              "leftValue": "={{ $json.scheduled }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Preview only",
+      "id": "57a1944a-11cd-5202-9b7f-a88adb8a4547",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        3070,
+        620
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Send to Slack",
+      "id": "c1344043-2dfb-5e25-87f4-4c23e850f088",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3340,
+        140
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $vars.WATCH_SLACK_CHANNEL }}",
+          "mode": "id"
+        },
+        "messageType": "text",
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false,
+          "mrkdwn": false,
+          "link_names": false
+        }
+      },
+      "disabled": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "name": "Send by email",
+      "id": "7f9d2a45-68b7-5425-8dae-e58913a1a304",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3340,
+        350
+      ],
+      "parameters": {
+        "operation": "send",
+        "fromEmail": "={{ $vars.WATCH_FROM }}",
+        "toEmail": "={{ $vars.WATCH_TO }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "disabled": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "name": "POST report",
+      "id": "0eb7e7ba-6bb3-5a17-9c05-466fb8d963a6",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3340,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.WATCH_WEBHOOK_URL }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.report) }}"
+      },
+      "retryOnFail": false,
+      "onError": "stopWorkflow",
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "Manual preview": {
+      "main": [
+        [
+          {
+            "node": "Watch settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monday at 08h": {
+      "main": [
+        [
+          {
+            "node": "Watch settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Watch settings": {
+      "main": [
+        [
+          {
+            "node": "Check category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check category": {
+      "main": [
+        [
+          {
+            "node": "Start DE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start DE": {
+      "main": [
+        [
+          {
+            "node": "Check DE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check DE": {
+      "main": [
+        [
+          {
+            "node": "DE succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DE succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Read DE",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait DE 15s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read DE": {
+      "main": [
+        [
+          {
+            "node": "Validate DE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait DE 15s": {
+      "main": [
+        [
+          {
+            "node": "Poll DE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll DE": {
+      "main": [
+        [
+          {
+            "node": "Check DE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate DE": {
+      "main": [
+        [
+          {
+            "node": "Screen EUR offers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Screen EUR offers": {
+      "main": [
+        [
+          {
+            "node": "Compare samples",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare samples": {
+      "main": [
+        [
+          {
+            "node": "Build brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build brief": {
+      "main": [
+        [
+          {
+            "node": "Save on schedule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save on schedule": {
+      "main": [
+        [
+          {
+            "node": "Scheduled delivery?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scheduled delivery?": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send by email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "POST report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preview only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  }
+}
