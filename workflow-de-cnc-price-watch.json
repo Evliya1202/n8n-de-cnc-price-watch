@@ -128,7 +128,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const choices = [\n  \"woodworking_planers\",\n  \"metal_cnc_boring\",\n  \"metal_lathes\",\n  \"metal_milling\",\n  \"metal_grinding\",\n  \"metal_presses\",\n  \"metal_sheet\",\n  \"woodworking_saws\",\n  \"plastics_injection\",\n  \"packaging_filling\",\n  \"food_bakery\",\n  \"printing_finishing\",\n  \"power_generators\"\n];\nconst batch = $input.all();\nconst cfg = batch[0]?.json.de;\nif (batch.length !== 1 || !choices.includes(cfg?.category) || cfg.pricedOnly !== true) {\n  throw new Error('Choose one supported RESALE.de category and keep pricedOnly enabled. No Actor has started.');\n}\nreturn batch;"
+        "jsCode": "const choices = [\n  \"woodworking_planers\",\n  \"metal_cnc_boring\",\n  \"metal_lathes\",\n  \"metal_milling\",\n  \"metal_grinding\",\n  \"metal_presses\",\n  \"metal_sheet\",\n  \"woodworking_saws\",\n  \"plastics_injection\",\n  \"packaging_filling\",\n  \"food_bakery\",\n  \"printing_finishing\",\n  \"power_generators\"\n];\nconst batch = $input.all();\nconst cfg = batch[0]?.json.de;\nif (batch.length !== 1 || !choices.includes(cfg?.category) || cfg.pricedOnly !== true || typeof cfg.includeDetails !== 'boolean') {\n  throw new Error('Choose one supported RESALE.de category and keep pricedOnly enabled. No Actor has started.');\n}\nreturn batch;"
       }
     },
     {
@@ -431,7 +431,7 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "={{ $vars.WATCH_SLACK_CHANNEL }}",
+          "value": "={{ $vars.WATCH_DE_SLACK_CHANNEL }}",
           "mode": "id"
         },
         "messageType": "text",
@@ -459,8 +459,8 @@
       ],
       "parameters": {
         "operation": "send",
-        "fromEmail": "={{ $vars.WATCH_FROM }}",
-        "toEmail": "={{ $vars.WATCH_TO }}",
+        "fromEmail": "={{ $vars.WATCH_DE_FROM }}",
+        "toEmail": "={{ $vars.WATCH_DE_TO }}",
         "subject": "={{ $json.subject }}",
         "emailFormat": "text",
         "text": "={{ $json.text }}",
@@ -483,7 +483,7 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "={{ $vars.WATCH_WEBHOOK_URL }}",
+        "url": "={{ $vars.WATCH_DE_WEBHOOK_URL }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {

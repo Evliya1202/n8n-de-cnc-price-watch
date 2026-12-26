@@ -63,9 +63,9 @@ All three delivery nodes ship disabled. Choose any you need in your private work
 
 | Node | Credential | Destination and payload |
 | --- | --- | --- |
-| Send to Slack | Slack access token with permission to post | `WATCH_SLACK_CHANNEL` holds the channel ID. Invite the app and receive a short text brief. |
-| Send by email | SMTP | `WATCH_FROM` and `WATCH_TO` identify the sender and recipient. Sends subject and plain text. |
-| POST report | Separate Header Auth for your receiver | `WATCH_WEBHOOK_URL` is a trusted HTTPS endpoint that accepts the full JSON report and returns a direct 2xx response. |
+| Send to Slack | Slack access token with permission to post | `WATCH_DE_SLACK_CHANNEL` holds the channel ID. Invite the app and receive a short text brief. |
+| Send by email | SMTP | `WATCH_DE_FROM` and `WATCH_DE_TO` identify the sender and recipient. Sends subject and plain text. |
+| POST report | Separate Header Auth for your receiver | `WATCH_DE_WEBHOOK_URL` is a trusted HTTPS endpoint that accepts the full JSON report and returns a direct 2xx response. |
 
 Use n8n Variables where available. Alternatively replace the destination expressions with private fixed values in your own copy. Store secrets in Credentials only. Keep credentials out of URLs. Never attach the Apify token to the destination. Use only authorized channels and recipients. Avoid sharing a configured export.
 
