@@ -79,18 +79,24 @@ The compact text shows group counts and selected examples. The JSON report inclu
 - **Save on schedule** replaces `$getWorkflowStaticData('global').weekly` with a compact snapshot on the schedule path. n8n persists changes after successful active runs. Check `report.previousAt` after a missed week. Manual previews may have no access to saved state. [Workflow static data](https://docs.n8n.io/code/cookbook/builtin/get-workflow-static-data/) is experimental and suited to small samples. Avoid concurrent executions. Use a database if you need long-term history.
 - An enabled output failure stops the workflow. An earlier destination may already have received its message. Check execution history before resending. Saved executions can contain full responses. Limit access and retention.
 
-## Offline verification
+## Verification scope (offline logic tests vs live checks)
 
-Run from a clean repository with Node.js 18 or newer.
+Run from a clean repository with Node.js 18 or newer:
 
 ```sh
 node test/verify_workflow.mjs
 ```
 
-No packages, secrets or network access are needed. The tests compile the actual workflow JavaScript, traverse the graph with mock HTTP responses, check the publication file list and scan common credential patterns. They cover date-to-date comparisons, preview isolation, errors, bounded polling, changed search settings and disabled destinations. Live credentials and delivery remain separate checks.
+No packages, secrets or network access are needed. The 51 checks execute the workflow JavaScript against **mocked HTTP responses** (verifying graph structure, input guards, polling bounds, EUR-cents/VAT/condition rules, preview isolation, and zero embedded secrets). They do **not** execute real Apify API calls, real n8n runtime imports, crash/concurrency persistence tests, or live Slack/SMTP/Webhook deliveries — those remain separate live checks inside your own n8n account.
+
+Note on state & retries: `$getWorkflowStaticData('global').weekly` is single-instance only and commits when a scheduled execution finishes cleanly. Enable one delivery channel per workflow (or deduplicate downstream) and avoid concurrent runs.
 
 ## Use and disclosure
 
 Evliya Studio maintains this free workflow and the paid Actor. The [MIT license](./LICENSE) covers the repository files. Third-party data and services have their own terms. Review applicable permissions, usage limits and privacy requirements before collecting or forwarding data. Verify the original offer before making a decision.
+
+## Optional implementation & debugging services
+
+Need custom screening filters, Google Sheets integration with contacted-status tracking, or help debugging an existing Apify + n8n workflow? Evliya Studio offers fixed-scope asynchronous implementation services (without limiting this free MIT template): [evliya.cn/#services](https://evliya.cn/#services)
 
 [More Evliya Studio templates & Actors](https://apify.com/evliya)
